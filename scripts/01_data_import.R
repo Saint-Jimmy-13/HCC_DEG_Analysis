@@ -5,6 +5,7 @@ options(stringsAsFactors = FALSE)
 # LIBRARIES & SETUP
 # ==============================================================================
 library("GEOquery")
+library("readr")
 
 # Define dataset parameters and relative paths
 series <- "GSE22058"
@@ -18,9 +19,10 @@ dir.create(dir_raw, recursive = TRUE, showWarnings = FALSE)
 # STEP 1: DOWNLOADING DATA
 # ==============================================================================
 cat("Downloading and extracting GEO series:", series, "...\n")
-readr::local_edition(1)
+local_edition(1)
 
-tmp <- getGEO(GEO = series)
+dir.create(series, showWarnings = FALSE)
+tmp <- getGEO(GEO = series, destdir = series)
 set <- tmp[[platform]]
 
 pData <- phenoData(set)
@@ -39,14 +41,14 @@ cat("Annotating probes to Gene Symbols...\n")
 annotation <- fData(set)
 geneSymbol <- annotation$GeneSymbol
 
-# Map matrix rows to annotation IDs
-exprs_matrix <- exprs_matrix[annotation$ID, ]
+# Map matrix rows to annotation IDs (force character matching, not positional indexing)
+exprs_matrix <- exprs_matrix[as.character(annotation$ID), ]
 
 # Aggregate multiple probes for the same gene using the mean
 exprs_matrix <- aggregate(exprs_matrix, list(geneSymbol), FUN = mean, na.rm = TRUE)
 
 # Remove rows where Gene Symbol is missing
-ind_empty <- which(exprs_matrix$Group.1 == "")
+ind_empty <- which(is.na(exprs_matrix$Group.1) | trimws(exprs_matrix$Group.1) == "")
 if (length(ind_empty) > 0) {
     exprs_matrix <- exprs_matrix[-ind_empty, ]
 }

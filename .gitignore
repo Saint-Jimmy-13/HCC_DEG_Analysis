@@ -1,8 +1,7 @@
 data/
-results/tables/
+GSE22058/
 report/*.docx
 report/*.pptx
 .Rhistory
 .Rproj.user
 HCC_Project.Rproj
-

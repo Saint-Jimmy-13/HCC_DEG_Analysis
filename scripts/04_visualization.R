@@ -12,6 +12,8 @@ dir_raw <- "data/raw/"
 dir_plots <- "results/plots/"
 dir_tables <- "results/tables/"
 
+dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
+
 thr_FC <- 2
 thr_pval <- 0.05
 

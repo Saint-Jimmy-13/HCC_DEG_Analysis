@@ -123,5 +123,6 @@ cat("Directional functional enrichment complete!\n")
 # Perform a microRNA-target enrichment analysis using MIENTURNET.
 # MIENTURNET is a web-based tool. To complete this requirement:
 # 1. Navigate to: http://userver.bio.uniroma1.it/apps/mienturnet/
-# 2. Upload your 'results/tables/gene_symbols_[DOWN|UP]mienturnet.txt' file.
-# 3. Export the resulting network diagrams and tables to your 'results/' folder.
+# 2. Upload 'results/tables/gene_symbols_UP_mienturnet.txt' and
+#    'results/tables/gene_symbols_DOWN_mienturnet.txt'.
+# 3. Export the resulting network diagrams and tables to 'external_plots/'.

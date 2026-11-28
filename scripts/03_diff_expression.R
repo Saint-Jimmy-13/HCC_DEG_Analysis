@@ -9,6 +9,8 @@ dir_raw <- "data/raw/"
 dir_plots <- "results/plots/"
 dir_tables <- "results/tables/"
 
+dir.create(dir_processed, recursive = TRUE, showWarnings = FALSE)
+dir.create(dir_plots, recursive = TRUE, showWarnings = FALSE)
 dir.create(dir_tables, recursive = TRUE, showWarnings = FALSE)
 
 # Parameters
@@ -25,6 +27,7 @@ data <- read.table(paste0(dir_processed, "filtered_matrix.txt"), sep = "\t",
 
 normal_samples <- read.table(paste0(dir_raw, "normal.txt"), header = FALSE)$V1
 tumor_samples <- read.table(paste0(dir_raw, "tumor.txt"), header = FALSE)$V1
+stopifnot(length(normal_samples) > 0, length(normal_samples) == length(tumor_samples))
 
 dataN <- data[, normal_samples]
 dataC <- data[, tumor_samples]
@@ -36,8 +39,10 @@ cat("Calculating LogFC and performing paired t-test...\n")
 # Data is log-scale: logFC = mean(case) - mean(control) 
 logFC <- rowMeans(dataC, na.rm = TRUE) - rowMeans(dataN, na.rm = TRUE)
 
-# Paired t-test assuming normal distribution due to n > 30 
+# Paired t-test assuming normal distribution due to n > 30
 pval <- apply(data, 1, function(x) {
+    diffs <- x[tumor_samples] - x[normal_samples]
+    if (length(unique(diffs[!is.na(diffs)])) <= 1) return(NA_real_)
     t.test(x[tumor_samples], x[normal_samples], paired = paired_test)$p.value
 })
 
@@ -59,7 +64,7 @@ dev.off()
 # STEP 4: FILTERING DEGs
 # ==============================================================================
 cat("Filtering DEGs based on thresholds...\n")
-keep_deg <- abs(logFC) >= log2(thr_FC) & pval_adj < thr_pval
+keep_deg <- !is.na(pval_adj) & abs(logFC) >= log2(thr_FC) & pval_adj < thr_pval
 
 data_DEG <- data[keep_deg, ]
 genes_DEG <- rownames(data_DEG)

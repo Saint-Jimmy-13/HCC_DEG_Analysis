@@ -18,15 +18,16 @@ The main objectives are:
 
 | Script | Description |
 |---|---|
-| `01_data_import.R` | Downloads and parses GEO data, extracts metadata, selects paired tumor/non-tumor samples, and exports raw matrices. |
-| `02_preprocessing.R` | Applies `log2(data + 1)` transformation and removes low-variability genes using IQR filtering. |
-| `03_diff_expression.R` | Performs paired differential expression analysis using logFC, paired Student's t-test, and FDR correction. |
-| `04_visualization.R` | Generates volcano plots, boxplots, heatmap, and PCA plots. |
-| `05_enrichment.R` | Performs functional enrichment using EnrichR and exports gene lists for MIENTURNET. |
+| `scripts/00_install_packages.R` | Installs any missing CRAN and Bioconductor packages required by the pipeline. |
+| `scripts/01_data_import.R` | Downloads and parses GEO data, extracts metadata, selects paired tumor/non-tumor samples, and exports raw matrices. |
+| `scripts/02_preprocessing.R` | Applies `log2(data + 1)` transformation and removes low-variability genes using IQR filtering. |
+| `scripts/03_diff_expression.R` | Performs paired differential expression analysis using logFC, paired Student's t-test, and FDR correction. |
+| `scripts/04_visualization.R` | Generates volcano plots, boxplots, heatmap, and PCA plots. |
+| `scripts/05_enrichment.R` | Performs functional enrichment using EnrichR and exports gene lists for MIENTURNET. |
 
 ## Dataset
 
-- GEO series: **GSE22058**
+- GEO series: **GSE22058** (platform **GPL6793**)
 - Study design: paired tumor vs adjacent non-tumor liver tissue
 - Final samples:
   - 96 adjacent non-tumor samples
@@ -39,7 +40,7 @@ The paired design allows tumor and adjacent non-tumor samples from the same pati
 
 Genes were considered differentially expressed using the following thresholds:
 
-- adjusted p-value `< 0.05`
+- adjusted p-value `< 0.05` (Benjamini–Hochberg FDR)
 - `|log2FC| >= 1`
 - equivalent to fold-change `>= 2`
 
@@ -108,67 +109,78 @@ Main candidate miRNAs:
   - `hsa-miR-146a-5p`
   - `hsa-miR-335-5p`
 
-These miRNAs should be interpreted as candidate regulators inferred from target enrichment, not as directly measured differentially expressed miRNAs.
+These miRNAs should be interpreted as candidate regulators inferred from target enrichment, not as directly measured differentially expressed miRNAs. Exported MIENTURNET results and complementary Enrichr-KG snapshots are stored in `external_plots/`.
+
+## Methodological Notes and Limitations
+
+- **Statistical testing:** Differential expression uses a paired Student's t-test (`n = 96` pairs per condition) with Benjamini–Hochberg FDR correction rather than empirical Bayes moderation (`limma`).
+- **Probe aggregation:** Multiple microarray probes mapping to the same `GeneSymbol` are averaged in linear intensity space in `scripts/01_data_import.R` before `log2(data + 1)` transformation in `scripts/02_preprocessing.R`.
+- **Heatmap & PCA scope:** Both the heatmap and PCA in `scripts/04_visualization.R` are computed on the 1,667 selected DEGs to visualize the DEG signature, rather than on all 13,877 filtered genes for unsupervised QC.
+- **Enrichment background:** `enrichR` tests enrichment against its default whole-genome background rather than the 13,877-gene expressed background, and queries online Enrichr libraries (`Reactome_Pathways_2024`, `GO_Molecular_Function_2025`, `GO_Biological_Process_2025`, `KEGG_2026`, `DisGeNET`).
 
 ## Repository Structure
 
 ```text
 .
-├── data/
+├── scripts/
+│   ├── 00_install_packages.R
+│   ├── 01_data_import.R
+│   ├── 02_preprocessing.R
+│   ├── 03_diff_expression.R
+│   ├── 04_visualization.R
+│   └── 05_enrichment.R
+├── data/                         # Generated locally by scripts 01–03 (gitignored)
 │   ├── raw/
 │   └── processed/
 ├── results/
 │   ├── plots/
+│   │   └── Functional_Enrichment/
 │   └── tables/
-├── 01_data_import.R
-├── 02_preprocessing.R
-├── 03_diff_expression.R
-├── 04_visualization.R
-├── 05_enrichment.R
+├── external_plots/
+│   ├── UP_Mienturnet_functional_enrichment_miRTarBase/
+│   ├── DOWN_Mienturnet_functional_enrichment_miRTarBase/
+│   ├── UP_Enrichr-KG.jpg
+│   └── DOWN_Enrichr-KG.jpg
+├── report/
+│   └── HCC_gene_expression_presentation.pdf
+├── LICENSE
 └── README.md
 ```
 
 ## Requirements
 
-Main R packages used:
+- **R** (>= 4.0 recommended; verified on R 4.6.1 for scripts 02–05)
+- **CRAN packages:** `readr`, `ggplot2`, `pheatmap`, `enrichR`, `forcats`, `stringr`, `BiocManager`
+- **Bioconductor packages:** `GEOquery`
 
-```r
-GEOquery
-ggplot2
-pheatmap
-enrichR
-forcats
-stringr
+Install all required packages from the project root:
+
+```bash
+Rscript scripts/00_install_packages.R
 ```
-
-Install missing packages before running the scripts.
 
 ## How to Run
 
 Run the scripts in order from the project root directory:
 
 ```bash
-Rscript 01_data_import.R
-Rscript 02_preprocessing.R
-Rscript 03_diff_expression.R
-Rscript 04_visualization.R
-Rscript 05_enrichment.R
+Rscript scripts/01_data_import.R
+Rscript scripts/02_preprocessing.R
+Rscript scripts/03_diff_expression.R
+Rscript scripts/04_visualization.R
+Rscript scripts/05_enrichment.R
 ```
 
-After running `05_enrichment.R`, upload the exported UP and DOWN gene lists to MIENTURNET to complete the miRNA-target enrichment analysis.
+After running `scripts/05_enrichment.R`, upload `results/tables/gene_symbols_UP_mienturnet.txt` and `results/tables/gene_symbols_DOWN_mienturnet.txt` to [MIENTURNET](http://userver.bio.uniroma1.it/apps/mienturnet/) to reproduce the miRNA-target enrichment analysis in `external_plots/`.
 
 ## Output
 
 The pipeline generates:
 
-- processed expression matrices;
-- DEG tables;
-- volcano plots;
-- representative gene boxplots;
-- DEG heatmap;
-- PCA plot;
-- functional enrichment tables and barplots;
-- gene lists for MIENTURNET.
+- processed expression matrices (`data/processed/`, generated locally);
+- DEG tables and MIENTURNET gene lists (`results/tables/`);
+- IQR distribution, volcano plots, representative gene boxplots, DEG heatmap, and PCA plot (`results/plots/`);
+- functional enrichment tables, barplots, and dotplots (`results/plots/Functional_Enrichment/`).
 
 ## Conclusion
 
